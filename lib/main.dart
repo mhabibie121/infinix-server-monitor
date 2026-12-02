@@ -155,6 +155,26 @@ class _DashboardTabState extends State<DashboardTab> {
   Map<String, dynamic>? _data;
   String? _error;
   bool _loading = true;
+  bool _testingSpeed = false;
+  double? _downMbps;
+  int? _pingMs;
+
+  Future<void> _runSpeedtest() async {
+    setState(() => _testingSpeed = true);
+    try {
+      final res = await ServerApi.runSpeedtest();
+      if (!mounted) return;
+      setState(() {
+        _downMbps = (res['downMbps'] as num?)?.toDouble();
+        _pingMs = (res['pingMs'] as num?)?.toInt();
+      });
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _testingSpeed = false);
+    }
+  }
 
   @override
   void initState() {
@@ -362,6 +382,63 @@ class _DashboardTabState extends State<DashboardTab> {
                 sub: battery['available'] == true ? '${battery['status']}' : 'Uptime',
               ),
             ],
+          ),
+
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.cardDark,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.borderSlate),
+            ),
+            child: Column(
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Row(
+                      children: [
+                        Icon(Icons.speed_rounded, color: AppColors.cyan, size: 18),
+                        SizedBox(width: 8),
+                        Text('NETWORK SPEEDTEST', style: TextStyle(fontSize: 12, fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    OutlinedButton(
+                      onPressed: _testingSpeed ? null : _runSpeedtest,
+                      style: OutlinedButton.styleFrom(
+                        side: BorderSide(color: AppColors.cyan.withOpacity(0.5)),
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      ),
+                      child: Text(
+                        _testingSpeed ? 'TESTING...' : 'RUN TEST',
+                        style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: AppColors.cyan, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SpecBox(
+                        label: 'DOWNLOAD',
+                        value: _testingSpeed ? '...' : (_downMbps != null ? '$_downMbps Mbps' : '- Mbps'),
+                        valueColor: AppColors.cyan,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _SpecBox(
+                        label: 'PING',
+                        value: _testingSpeed ? '...' : (_pingMs != null ? '$_pingMs ms' : '- ms'),
+                        valueColor: AppColors.amber,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

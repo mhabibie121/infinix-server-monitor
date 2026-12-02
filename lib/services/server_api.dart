@@ -105,4 +105,6 @@ class ServerApi {
       getJson('/api/ssh/status');
   static Future<Map<String, dynamic>> toggleSsh() =>
       postJson('/api/ssh/toggle');
+  static Future<Map<String, dynamic>> runSpeedtest() =>
+      postJson('/api/speedtest');
 }
