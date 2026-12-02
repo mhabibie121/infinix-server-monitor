@@ -73,14 +73,21 @@ class ServerApi {
     throw Exception('HTTP ${res.statusCode}: ${res.body}');
   }
 
-  static Future<Map<String, dynamic>> postJson(String path) async {
+  static Future<Map<String, dynamic>> postJson(
+    String path, {
+    Map<String, dynamic>? body,
+  }) async {
     final cfg = await loadConfig();
     if (!cfg.isConfigured) {
-      throw Exception('Server belum dikonfigurasi. Buka tab Setelan.');
+      throw Exception('Server belum dikonfigurasi. Buka tab Tunnel.');
     }
     final res = await http
-        .post(Uri.parse('${cfg.baseUrl}$path'), headers: await _headers(cfg))
-        .timeout(const Duration(seconds: 25));
+        .post(
+          Uri.parse('${cfg.baseUrl}$path'),
+          headers: await _headers(cfg),
+          body: body != null ? jsonEncode(body) : null,
+        )
+        .timeout(const Duration(seconds: 35));
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return jsonDecode(res.body) as Map<String, dynamic>;
     }
@@ -97,10 +104,36 @@ class ServerApi {
       postJson('/api/projects/$name/$action');
   static Future<Map<String, dynamic>> getProjectLogs(String name) =>
       getJson('/api/projects/$name/logs');
+  static Future<Map<String, dynamic>> addProject({
+    required String name,
+    String repoUrl = '',
+    String startCmd = 'node index.js',
+    String port = '',
+  }) =>
+      postJson('/api/projects/add', body: {
+        'name': name,
+        'repoUrl': repoUrl,
+        'startCmd': startCmd,
+        'port': port,
+      });
+  static Future<Map<String, dynamic>> pullProject(String name) =>
+      postJson('/api/projects/$name/pull');
+  static Future<Map<String, dynamic>> getProjectEnv(String name) =>
+      getJson('/api/projects/$name/env');
+  static Future<Map<String, dynamic>> saveProjectEnv(String name, String content) =>
+      postJson('/api/projects/$name/env', body: {'content': content});
   static Future<Map<String, dynamic>> getDatabases() =>
       getJson('/api/databases');
   static Future<Map<String, dynamic>> backupDatabase(String name) =>
       postJson('/api/databases/$name/backup');
+  static Future<Map<String, dynamic>> createDatabase(String name) =>
+      postJson('/api/databases/create', body: {'name': name});
+  static Future<Map<String, dynamic>> dropDatabase(String name) =>
+      postJson('/api/databases/$name/drop');
+  static Future<Map<String, dynamic>> queryDatabase(String name, String sql) =>
+      postJson('/api/databases/$name/query', body: {'sql': sql});
+  static Future<Map<String, dynamic>> execTerminal(String command) =>
+      postJson('/api/terminal/exec', body: {'command': command});
   static Future<Map<String, dynamic>> getSshStatus() =>
       getJson('/api/ssh/status');
   static Future<Map<String, dynamic>> toggleSsh() =>

@@ -262,7 +262,29 @@ class _DashboardTabState extends State<DashboardTab> {
                         ],
                       ),
                     ),
-                    const Icon(Icons.smartphone_rounded, color: AppColors.cyan, size: 20),
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const RemoteTerminalPage()),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                            decoration: BoxDecoration(
+                              color: AppColors.cyan.withOpacity(0.18),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: AppColors.cyan.withOpacity(0.45)),
+                            ),
+                            child: const Text(
+                              '>_ TERM',
+                              style: TextStyle(fontSize: 10, fontFamily: 'monospace', fontWeight: FontWeight.w800, color: AppColors.cyan),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.smartphone_rounded, color: AppColors.cyan, size: 20),
+                      ],
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -418,6 +440,28 @@ class _DashboardTabState extends State<DashboardTab> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SpecBox(
+                        label: 'WIFI SSID',
+                        value: _data?['wifi']?['available'] == true
+                            ? '${_data!['wifi']['ssid']} (${_data!['wifi']['rssi']}dBm)'
+                            : 'Wi-Fi Connected',
+                        valueColor: AppColors.emerald,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _SpecBox(
+                        label: 'LOCAL IP / GW',
+                        value: '${_data?['ip'] ?? '-'} / ${_data?['wifi']?['gateway'] ?? '-'}',
+                        valueColor: AppColors.cyan,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
@@ -699,6 +743,111 @@ class _ProjectsTabState extends State<ProjectsTab> {
     }
   }
 
+  Future<void> _showAddDialog() async {
+    final nameCtrl = TextEditingController();
+    final repoCtrl = TextEditingController();
+    final cmdCtrl = TextEditingController(text: 'node index.js');
+    final portCtrl = TextEditingController(text: '8080');
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardDark,
+        title: const Text('DEPLOY NEW PROJECT', style: TextStyle(fontFamily: 'monospace', fontSize: 15)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Project Name')),
+              TextField(controller: repoCtrl, decoration: const InputDecoration(labelText: 'Git Repo URL (opsional)')),
+              TextField(controller: cmdCtrl, decoration: const InputDecoration(labelText: 'Start Command')),
+              TextField(controller: portCtrl, decoration: const InputDecoration(labelText: 'Port')),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await ServerApi.addProject(
+                  name: nameCtrl.text.trim(),
+                  repoUrl: repoCtrl.text.trim(),
+                  startCmd: cmdCtrl.text.trim(),
+                  port: portCtrl.text.trim(),
+                );
+                _load();
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+              }
+            },
+            child: const Text('Deploy'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEditEnv(String name) async {
+    final res = await ServerApi.getProjectEnv(name);
+    if (!mounted) return;
+    final envCtrl = TextEditingController(text: (res['content'] ?? '').toString());
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardDark,
+        title: Text('EDIT: $name', style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: TextField(
+            controller: envCtrl,
+            maxLines: 8,
+            style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.emerald),
+            decoration: const InputDecoration(labelText: '.env', filled: true, fillColor: AppColors.cardDeep),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final r = await ServerApi.pullProject(name);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Git Pull: ${r['output']}')));
+              _load();
+            },
+            child: const Text('GIT PULL', style: TextStyle(color: AppColors.emerald, fontFamily: 'monospace')),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await ServerApi.saveProjectEnv(name, envCtrl.text);
+              if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('.env disimpan & PM2 di-restart!')));
+              _load();
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showLogs(String name) async {
+    final res = await ServerApi.getProjectLogs(name);
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardDeep,
+        title: Text('LOGS: $name', style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
+        content: SingleChildScrollView(
+          child: Text((res['logs'] ?? 'No logs').toString(), style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup'))],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -706,7 +855,17 @@ class _ProjectsTabState extends State<ProjectsTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 20),
         children: [
-          const Text('PM2 SERVICES', style: TextStyle(fontSize: 16, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('PM2 SERVICES', style: TextStyle(fontSize: 16, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian, padding: const EdgeInsets.symmetric(horizontal: 12)),
+                onPressed: _showAddDialog,
+                child: const Text('+ ADD', style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 11)),
+              ),
+            ],
+          ),
           const SizedBox(height: 12),
           if (_error != null) Text(_error!, style: const TextStyle(color: AppColors.rose, fontFamily: 'monospace', fontSize: 12)),
           if (_loading) const Center(child: CircularProgressIndicator()),
@@ -728,39 +887,44 @@ class _ProjectsTabState extends State<ProjectsTab> {
                     children: [
                       Text(p['name'] ?? '-', style: const TextStyle(fontFamily: 'monospace', fontSize: 15, fontWeight: FontWeight.w700)),
                       Text(
-                        (p['status'] ?? 'unknown').toString().toUpperCase(),
+                        'PORT:${p['port'] ?? '-'} • ${(p['status'] ?? '').toString().toUpperCase()}',
                         style: TextStyle(
                           fontFamily: 'monospace',
-                          fontSize: 11,
+                          fontSize: 10,
                           fontWeight: FontWeight.w700,
                           color: online ? AppColors.emerald : AppColors.rose,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
+                  Text('dir: ${p['cwd'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppColors.cyan)),
+                  const SizedBox(height: 3),
                   Text(
                     'CPU ${p['cpu']}% • RAM ${p['memMb']} MB • Restarts: ${p['restarts']}',
                     style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 10),
-                  Row(
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
                     children: [
+                      OutlinedButton(onPressed: () => _showEditEnv(p['name']), child: const Text('Edit', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.amber))),
+                      OutlinedButton(onPressed: () => _showLogs(p['name']), child: const Text('Logs', style: TextStyle(fontFamily: 'monospace', fontSize: 11))),
                       OutlinedButton(
                         onPressed: () async {
                           await ServerApi.projectAction(p['name'], online ? 'stop' : 'start');
                           _load();
                         },
-                        child: Text(online ? 'Stop' : 'Start', style: const TextStyle(fontFamily: 'monospace')),
+                        child: Text(online ? 'Stop' : 'Start', style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
                       ),
-                      const SizedBox(width: 8),
                       FilledButton(
                         style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian),
                         onPressed: () async {
                           await ServerApi.projectAction(p['name'], 'restart');
                           _load();
                         },
-                        child: const Text('Restart', style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                        child: const Text('Restart', style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 11)),
                       ),
                     ],
                   ),
@@ -808,6 +972,82 @@ class _DatabasesTabState extends State<DatabasesTab> {
     }
   }
 
+  Future<void> _showCreateDb() async {
+    final ctrl = TextEditingController();
+    await showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.cardDark,
+        title: const Text('CREATE DATABASE', style: TextStyle(fontFamily: 'monospace', fontSize: 15)),
+        content: TextField(controller: ctrl, decoration: const InputDecoration(labelText: 'Nama Database (huruf/angka/_)')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Batal')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              try {
+                await ServerApi.createDatabase(ctrl.text.trim());
+                _load();
+              } catch (e) {
+                if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+              }
+            },
+            child: const Text('Create'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showSqlDialog(String dbName) async {
+    final sqlCtrl = TextEditingController(text: "SELECT tablename FROM pg_tables WHERE schemaname = 'public';");
+    String output = '';
+    await showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          backgroundColor: AppColors.cardDark,
+          title: Text('SQL: $dbName', style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('postgresql://127.0.0.1:5432/$dbName', style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: AppColors.cyan)),
+                const SizedBox(height: 8),
+                TextField(controller: sqlCtrl, maxLines: 3, style: const TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                if (output.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    color: AppColors.cardDeep,
+                    child: Text(output, style: const TextStyle(fontFamily: 'monospace', fontSize: 10, color: AppColors.emerald)),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tutup')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian),
+              onPressed: () async {
+                try {
+                  final r = await ServerApi.queryDatabase(dbName, sqlCtrl.text);
+                  setS(() => output = (r['output'] ?? 'OK').toString());
+                } catch (e) {
+                  setS(() => output = '$e');
+                }
+              },
+              child: const Text('Run SQL'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final running = _data?['running'] == true;
@@ -821,15 +1061,20 @@ class _DatabasesTabState extends State<DatabasesTab> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('POSTGRESQL', style: TextStyle(fontSize: 16, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
-              Text(
-                running ? 'LISTENING :5432' : 'OFFLINE',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontFamily: 'monospace',
-                  fontWeight: FontWeight.w700,
-                  color: running ? AppColors.emerald : AppColors.rose,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text((_data?['version'] ?? 'POSTGRESQL').toString().toUpperCase(), style: const TextStyle(fontSize: 15, fontFamily: 'monospace', fontWeight: FontWeight.w800)),
+                  Text(
+                    running ? 'LISTENING :5432 • ${_data?['pgData'] ?? ''}' : 'OFFLINE',
+                    style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: running ? AppColors.emerald : AppColors.rose),
+                  ),
+                ],
+              ),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian, padding: const EdgeInsets.symmetric(horizontal: 10)),
+                onPressed: _showCreateDb,
+                child: const Text('+ NEW DB', style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800, fontSize: 11)),
               ),
             ],
           ),
@@ -844,25 +1089,41 @@ class _DatabasesTabState extends State<DatabasesTab> {
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: AppColors.borderSlate),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(db['name'] ?? '-', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700)),
+                        Text(db['name'] ?? '-', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w700, fontSize: 15)),
                         Text('${db['sizeMb']} MB • :5432', style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: AppColors.cyan)),
                       ],
                     ),
-                    OutlinedButton(
-                      onPressed: () async {
-                        final res = await ServerApi.backupDatabase(db['name']);
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(content: Text('pg_dump OK: ${res['fileName']}')),
-                        );
-                      },
-                      child: const Text('pg_dump', style: TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 6,
+                      children: [
+                        OutlinedButton(
+                          onPressed: () async {
+                            final res = await ServerApi.backupDatabase(db['name']);
+                            if (!mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('pg_dump OK: ${res['fileName']}')));
+                          },
+                          child: const Text('pg_dump', style: TextStyle(fontFamily: 'monospace', fontSize: 11)),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _showSqlDialog(db['name']),
+                          child: const Text('Edit / SQL', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.amber)),
+                        ),
+                        if (db['name'] != 'postgres')
+                          OutlinedButton(
+                            onPressed: () async {
+                              await ServerApi.dropDatabase(db['name']);
+                              _load();
+                            },
+                            child: const Text('Drop', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.rose)),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -1012,6 +1273,133 @@ class _SettingsTabState extends State<SettingsTab> {
           child: const Text('SAVE & VERIFY TUNNEL', style: TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800)),
         ),
       ],
+    );
+  }
+}
+
+// ================= REMOTE TERMINAL PAGE =================
+class RemoteTerminalPage extends StatefulWidget {
+  const RemoteTerminalPage({super.key});
+
+  @override
+  State<RemoteTerminalPage> createState() => _RemoteTerminalPageState();
+}
+
+class _RemoteTerminalPageState extends State<RemoteTerminalPage> {
+  final _cmdCtrl = TextEditingController();
+  final List<Map<String, String>> _history = [
+    {'cmd': 'uname -a', 'out': 'Connected to Infinix-Note12-VIP via Cloudflare Tunnel.'}
+  ];
+  bool _running = false;
+
+  Future<void> _run(String cmd) async {
+    final c = cmd.trim();
+    if (c.isEmpty) return;
+    if (c == 'clear') {
+      setState(() => _history.clear());
+      return;
+    }
+    setState(() => _running = true);
+    try {
+      final res = await ServerApi.execTerminal(c);
+      setState(() => _history.add({'cmd': c, 'out': (res['output'] ?? '').toString()}));
+    } catch (e) {
+      setState(() => _history.add({'cmd': c, 'out': 'Error: $e'}));
+    } finally {
+      setState(() => _running = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppColors.cardDark,
+        title: const Text('TERMUX REMOTE SHELL', style: TextStyle(fontFamily: 'monospace', fontSize: 14, fontWeight: FontWeight.w700)),
+        actions: [
+          TextButton(onPressed: () => _run('clear'), child: const Text('CLEAR', style: TextStyle(fontFamily: 'monospace', color: AppColors.cyan))),
+        ],
+      ),
+      body: Column(
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Row(
+              children: ['pm2 list', 'free -h', 'df -h /data', 'ls -la', 'psql -d postgres -c "\\l"'].map((q) {
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ActionChip(
+                    backgroundColor: AppColors.cardDark,
+                    label: Text(q, style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.cyan)),
+                    onPressed: () => _run(q),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          Expanded(
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.cardDeep,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.borderSlate),
+              ),
+              child: ListView(
+                children: _history.map((h) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('u0_a227@infinix:~\$ ${h['cmd']}', style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.emerald, fontWeight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(h['out'] ?? '', style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.textPrimary)),
+                      ],
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, MediaQuery.of(context).viewPadding.bottom + 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _cmdCtrl,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12, color: AppColors.cyan),
+                    decoration: const InputDecoration(
+                      hintText: 'ketik perintah termux...',
+                      filled: true,
+                      fillColor: AppColors.cardDark,
+                    ),
+                    onSubmitted: (v) {
+                      _run(v);
+                      _cmdCtrl.clear();
+                    },
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.cyan, foregroundColor: AppColors.bgObsidian),
+                  onPressed: _running
+                      ? null
+                      : () {
+                          _run(_cmdCtrl.text);
+                          _cmdCtrl.clear();
+                        },
+                  child: Text(_running ? '...' : 'RUN', style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
