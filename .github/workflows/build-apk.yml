@@ -24,8 +24,11 @@ jobs:
           channel: 'stable'
           cache: true
 
-      - name: Generate Android project files
-        run: flutter create --platforms=android .
+      - name: Generate Android project files & add INTERNET permission
+        run: |
+          flutter create --platforms=android .
+          sed -i 's/<manifest/<manifest/' android/app/src/main/AndroidManifest.xml
+          sed -i '/<application/i \    <uses-permission android:name="android.permission.INTERNET"\/>' android/app/src/main/AndroidManifest.xml
 
       - name: Install dependencies
         run: flutter pub get
