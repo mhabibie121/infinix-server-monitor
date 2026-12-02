@@ -25,10 +25,15 @@ class ServerApi {
   static const _kCfId = 'cf_access_client_id';
   static const _kCfSecret = 'cf_access_client_secret';
 
+  static const _defaultUrl = 'https://node.itkoplak.my.id';
+  static const _defaultToken = 'a6dfbdf7d1d2c97b76b3ad7121999788';
+
   static Future<ServerConfig> loadConfig() async {
+    final savedUrl = await _storage.read(key: _kUrl);
+    final savedToken = await _storage.read(key: _kToken);
     return ServerConfig(
-      baseUrl: (await _storage.read(key: _kUrl)) ?? '',
-      apiToken: (await _storage.read(key: _kToken)) ?? '',
+      baseUrl: (savedUrl == null || savedUrl.isEmpty) ? _defaultUrl : savedUrl,
+      apiToken: (savedToken == null || savedToken.isEmpty) ? _defaultToken : savedToken,
       cfClientId: (await _storage.read(key: _kCfId)) ?? '',
       cfClientSecret: (await _storage.read(key: _kCfSecret)) ?? '',
     );
