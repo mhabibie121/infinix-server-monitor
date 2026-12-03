@@ -342,7 +342,26 @@ class _DashboardTabState extends State<DashboardTab> {
             ),
           ],
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.cardDark,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borderSlate),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('TUNNEL INGRESS ROUTES', style: TextStyle(fontFamily: 'monospace', fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+              SizedBox(height: 8),
+              _SpecBox(label: 'node.itkoplak.my.id  [PRIVATE]', value: '→ http://127.0.0.1:3000', valueColor: AppColors.cyan),
+              SizedBox(height: 6),
+              _SpecBox(label: 'mail@itkoplak.my.id  [EMAIL]', value: '→ Cloudflare Email Routing', valueColor: AppColors.emerald),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
@@ -1099,30 +1118,40 @@ class _DatabasesTabState extends State<DatabasesTab> {
                         Text('${db['sizeMb']} MB • :5432', style: const TextStyle(fontSize: 11, fontFamily: 'monospace', color: AppColors.cyan)),
                       ],
                     ),
+                    const SizedBox(height: 4),
+                    Text('path: ${_data?['pgData'] ?? '\$PGDATA'}/base', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: AppColors.textDim)),
                     const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 6,
+                    Row(
                       children: [
-                        OutlinedButton(
-                          onPressed: () async {
-                            final res = await ServerApi.backupDatabase(db['name']);
-                            if (!mounted) return;
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('pg_dump OK: ${res['fileName']}')));
-                          },
-                          child: const Text('pg_dump', style: TextStyle(fontFamily: 'monospace', fontSize: 11)),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => _showSqlDialog(db['name']),
-                          child: const Text('Edit / SQL', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.amber)),
-                        ),
-                        if (db['name'] != 'postgres')
-                          OutlinedButton(
+                        Expanded(
+                          child: OutlinedButton(
                             onPressed: () async {
-                              await ServerApi.dropDatabase(db['name']);
-                              _load();
+                              final res = await ServerApi.backupDatabase(db['name']);
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('pg_dump OK: ${res['fileName']}')));
                             },
-                            child: const Text('Drop', style: TextStyle(fontFamily: 'monospace', fontSize: 11, color: AppColors.rose)),
+                            child: const Text('pg_dump', style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: AppColors.cyan)),
                           ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () => _showSqlDialog(db['name']),
+                            child: const Text('Edit', style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: AppColors.amber)),
+                          ),
+                        ),
+                        if (db['name'] != 'postgres') ...[
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () async {
+                                await ServerApi.dropDatabase(db['name']);
+                                _load();
+                              },
+                              child: const Text('Drop', style: TextStyle(fontFamily: 'monospace', fontSize: 10, color: AppColors.rose)),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ],
@@ -1233,6 +1262,25 @@ class _SettingsTabState extends State<SettingsTab> {
                 activeColor: AppColors.emerald,
                 onChanged: _sshLoading ? null : (_) => _toggleSsh(),
               ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.cardDark,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.borderSlate),
+          ),
+          child: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('TUNNEL INGRESS ROUTES', style: TextStyle(fontFamily: 'monospace', fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+              SizedBox(height: 8),
+              _SpecBox(label: 'node.itkoplak.my.id  [PRIVATE]', value: '→ http://127.0.0.1:3000', valueColor: AppColors.cyan),
+              SizedBox(height: 6),
+              _SpecBox(label: 'mail@itkoplak.my.id  [EMAIL]', value: '→ Cloudflare Email Routing', valueColor: AppColors.emerald),
             ],
           ),
         ),
